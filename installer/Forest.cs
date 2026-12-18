@@ -36,6 +36,23 @@ class Forest : Form {
         Array.Sort(scenes,StringComparer.OrdinalIgnoreCase);
         return scenes[0];
     }
+    static string Preference(string dir) { return Path.Combine(dir,"launcher.ini"); }
+    static void Remember(string dir,string api) {
+        if(!Owned(dir)||(api!="dx12"&&api!="vk")) return;
+        File.WriteAllText(Preference(dir),"[Forest]\r\nRenderer="+api+"\r\n");
+    }
+    static string Resume(string dir) {
+        if(!Owned(dir)||!File.Exists(Preference(dir))) return null;
+        string api=null;
+        foreach(string line in File.ReadAllLines(Preference(dir))) {
+            if(line=="Renderer=dx12") api="dx12";
+            if(line=="Renderer=vk") api="vk";
+        }
+        if(api==null||!File.Exists(Binary(dir,api))) return null;
+        string assets=Path.Combine(dir,"assets");
+        if(!Directory.Exists(assets)||Directory.GetFiles(assets,"*.nvforest",SearchOption.AllDirectories).Length==0) return null;
+        return api;
+    }
     static void Install(string dir,string archive) {
         string stage=dir+".staging";
         if(Directory.Exists(dir)||Directory.Exists(stage)) throw new IOException("An existing folder blocks setup. Check "+dir+" and "+stage);
@@ -66,7 +83,7 @@ class Forest : Form {
         bar.Value=0;
     }
     void OfferRemoval() {
-        if(Ask("Uninstall both forest demos, assets and cache? This also deletes any files you added to the folder below.\\n\\n"+Root+"\\n\\nChoose No to keep the installation. The launcher stays available either way.")) {
+        if(Ask("installer created by nicholas-girard\nAll rights to NVIDIA-owned content belong to NVIDIA.\nThird-party components retain their respective licenses.\n\nUninstall both forest demos, assets and cache? This also deletes any files you added to the folder below.\\n\\n"+Root+"\\n\\nChoose No to keep the installation. The launcher stays available either way.")) {
             Remove(Root);
             selected=null; dx.Text="DirectX 12"; vk.Text="Vulkan";
             dx.BackColor=vk.BackColor=Color.FromArgb(42,73,65);
@@ -114,7 +131,14 @@ class Forest : Form {
             }).Enabled=Owned(Root);
             menu.Show(options,0,options.Height);
         };
-        Shown+=async delegate { if(!Owned(Root)) await RunDemo(); };
+        Shown+=async delegate {
+            try {
+                if(!Owned(Root)) { await RunDemo(); return; }
+                if((ModifierKeys & Keys.Shift)!=0) return;
+                selected=Resume(Root);
+                if(selected!=null) await RunDemo();
+            } catch(Exception ex) { MessageBox.Show(ex.Message,"Forest / RTX"); }
+        };
         play.Click+=async delegate { if(client!=null) client.CancelAsync(); else await RunDemo(); };
         FormClosing+=delegate(object sender,FormClosingEventArgs e) { if(busy) { e.Cancel=true; if(client!=null) client.CancelAsync(); } };
         RefreshState();
@@ -154,7 +178,13 @@ class Forest : Form {
             status.Text="Demo running. Close the demo to return to Options.";
             using(Process p=Process.Start(new ProcessStartInfo(Demo,"\""+scene+"\""){WorkingDirectory=Path.GetDirectoryName(Demo),UseShellExecute=false})) {
                 await Task.Run(()=>p.WaitForExit());
-                if(p.ExitCode==0) { WindowState=FormWindowState.Normal; Activate(); OfferRemoval(); }
+                if(p.ExitCode==0) {
+                    WindowState=FormWindowState.Normal;
+                    Activate();
+                    try { Remember(Root,selected); }
+                    catch(Exception ex) { MessageBox.Show("Unable to save renderer preference: "+ex.Message); }
+                    OfferRemoval();
+                }
                 else MessageBox.Show("Demo exited with code "+p.ExitCode+". Check the requirements for the selected renderer.");
             }
         } catch(OperationCanceledException) { }
@@ -186,6 +216,19 @@ class Forest : Form {
             Install(dest,zip);
             if(!Owned(dest)||!File.Exists(Binary(dest,"vk")) || !File.Exists(Binary(dest,"dx12"))) return 4;
             try { Remove(tmp); return 5; } catch(IOException) {}
+            if(Resume(dest)!=null) return 7;
+            foreach(string api in new[]{"dx12","vk"}) {
+                Remember(dest,api);
+                if(Resume(dest)!=api) return 8;
+            }
+            File.WriteAllText(Preference(dest),"Renderer=other.exe");
+            if(Resume(dest)!=null) return 9;
+            Remember(dest,"vk");
+            File.Delete(Binary(dest,"vk"));
+            if(Resume(dest)!=null) return 10;
+            Remember(dest,"dx12");
+            File.Delete(Scene(Path.Combine(dest,"assets")));
+            if(Resume(dest)!=null) return 11;
             Remove(dest);
             return Directory.Exists(dest)||!File.Exists(zip)?6:0;
         } finally { Directory.Delete(tmp,true); }
