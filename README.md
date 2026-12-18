@@ -9,9 +9,11 @@ An unofficial launcher for NVIDIA's [DirectX 12](https://github.com/nvpro-sample
 ## Run the demo
 
 1. From [Releases](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases), download **Forest.exe** when available. Keep it as your launcher. The installer is unsigned.
-2. Select **DirectX 12** or **Vulkan** and click **Install and launch**. Approve the shared forest download from NVIDIA. Declining leaves the demo uninstalled.
-3. Allow several minutes for the initial cache build. Close the demo to switch renderers or open **Options**. Vulkan is suggested when Windows Developer Mode is off. This checks a Windows setting only, so confirm your GPU and driver support below. Both programs are installed together and use the same scene.
-4. **Options  Uninstall demo** asks for confirmation before removing both programs and everything inside the install folder, including any added files. Keep personal files elsewhere. Delete the standalone launcher separately if desired.
+2. On first run, approve the download from NVIDIA. Both samples use the same forest pack. The progress bar shows the download, followed by extraction.
+3. Click **DirectX 12** or **Vulkan** while the download runs. You can change your selection until launch. If you haven't chosen yet, the launcher waits. When both the scene and your selection are ready, the corresponding NVIDIA executable opens with the extracted `.nvforest` file. Allow several minutes for the first cache build.
+4. After a normal exit, choose **No** to keep both demos, or **Yes** to delete both programs, assets, cache and any files added inside the install directory. You can also use **Options → Uninstall demo**. The separate Forest.exe launcher stays available for reinstall.
+
+For later runs, reopen Forest.exe and click either renderer. If Developer Mode is off, the launcher suggests Vulkan based on that setting alone. It does not benchmark your GPU.
 
 Windows 10/11 x64 with .NET Framework 4.8, a compatible NVIDIA RTX GPU and 32 GB recommended RAM. Allow roughly 12 GB free during setup. NVIDIA estimates about 4 GB of assets plus 1.4 GB of cache. Check each upstream project for exact capabilities. Vulkan requires driver 616.92+ and specific extensions. DirectX 12 requires 621.01+, Developer Mode and Resizable BAR. The launcher changes no system settings.
 
@@ -19,7 +21,7 @@ Files live under %LOCALAPPDATA%\NicholasGirard\ForestRTX-v1. Each program has it
 
 ## Maintainers
 
-Changes to the release workflow on main trigger a build. You can also run **Windows forest release** manually in Actions. A successful run publishes installer-v1.0.0 with Forest.exe and a SHA-256 file. Choose a new tag in the workflow before later releases.
+Changes to the release workflow on main trigger a build. You can also run **Windows forest release** manually in Actions. A successful run publishes installer-v1.1.0 with Forest.exe and a SHA-256 file. Choose a new tag in the workflow before later releases.
 
 The workflow builds the pinned upstream revisions with recursive submodules. The resulting program folders record the commit IDs in UPSTREAM.txt. Review upstream changes and SDK licensing before distribution. The Vulkan SDK is downloaded from LunarG at build time. The CI runner installs the LunarG SDK with license acceptance. Users of the finished launcher need no build SDK.
 
