@@ -7,30 +7,20 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  renderer:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [dx12, vk]
     runs-on: windows-2022
-    outputs:
-      revision: ${{ steps.revision.outputs.sha }}
+    env:
+      API: ${{ matrix.api }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: refs/heads/main
-          persist-credentials: false
-      - id: revision
-        shell: pwsh
-        run: '"sha=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT'
-      - uses: actions/checkout@v6
-        with:
-          repository: nvpro-samples/dx12_forest_ray_tracing
-          ref: 86e32b7be0cdea001c2f5ec675ee4dffe64e331d
-          path: dx12_forest_ray_tracing
-          submodules: recursive
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          repository: nvpro-samples/vk_forest_ray_tracing
-          ref: 2c1831f8f028f0319bb611658e59bcf6bd31ee90
-          path: vk_forest_ray_tracing
+          repository: nvpro-samples/${{ matrix.api }}_forest_ray_tracing
+          ref: ${{ matrix.api == 'dx12' && '86e32b7be0cdea001c2f5ec675ee4dffe64e331d' || '2c1831f8f028f0319bb611658e59bcf6bd31ee90' }}
+          path: ${{ matrix.api }}_forest_ray_tracing
           submodules: recursive
           persist-credentials: false
       - name: Install Vulkan SDK for nvpro_core2
@@ -42,25 +32,50 @@ jobs:
           $p = Start-Process $sdk -ArgumentList '--root C:\VulkanSDK\forest --accept-licenses --default-answer --confirm-command install' -WindowStyle Hidden -Wait -PassThru
           if ($p.ExitCode -or !(Test-Path C:\VulkanSDK\forest\Include\vulkan\vulkan.h)) { throw 'Vulkan SDK setup failed' }
           'VULKAN_SDK=C:\VulkanSDK\forest' >> $env:GITHUB_ENV
-      - name: Package both renderers
+      - name: Build NVIDIA sample with Ninja and MSVC
         shell: pwsh
         run: |
-          $out = New-Item -ItemType Directory dist
-          foreach ($api in 'dx12','vk') {
-            Push-Location ($api + '_forest_ray_tracing')
-            try {
-              $dest = Join-Path $out.FullName $api
-              cmake -S . -B _build -G "Visual Studio 17 2022" -A x64
-              if ($LASTEXITCODE) { throw 'Configure failed' }
-              cmake --build _build --config Release --parallel 4
-              if ($LASTEXITCODE) { throw 'Build failed' }
-              python package.py $dest
-              if ($LASTEXITCODE) { throw 'Packaging failed' }
-              if (!(Test-Path "$dest/PACKAGE-LICENSES")) { throw 'Missing notices' }
-              Copy-Item LICENSE "$dest/LICENSE" -Force
-              git rev-parse HEAD | Set-Content "$dest/UPSTREAM.txt"
-            } finally { Pop-Location }
-          }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          subst R: "$env:GITHUB_WORKSPACE"
+          $name = $env:API + '_forest_ray_tracing'
+          Set-Location "R:\$name"
+          cmake -S . -B _build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          if ($LASTEXITCODE) { throw 'Configure failed' }
+          cmake --build _build --config Release --target $name --parallel 4
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          python package.py R:\package
+          if ($LASTEXITCODE) { throw 'Package failed' }
+          if (!(Test-Path R:\package\PACKAGE-LICENSES)) { throw 'Missing notices' }
+          Copy-Item LICENSE R:\package\LICENSE -Force
+          git rev-parse HEAD | Set-Content R:\package\UPSTREAM.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.api }}
+          path: package/
+          if-no-files-found: error
+          include-hidden-files: true
+  build:
+    needs: renderer
+    runs-on: windows-2022
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - id: revision
+        shell: pwsh
+        run: '"sha=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dx12
+          path: dist/dx12
+      - uses: actions/download-artifact@v4
+        with:
+          name: vk
+          path: dist/vk
       - name: Build and test installer
         shell: pwsh
         run: |
