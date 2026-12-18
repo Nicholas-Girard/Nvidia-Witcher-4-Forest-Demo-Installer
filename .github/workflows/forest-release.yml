@@ -1,0 +1,86 @@
+name: Windows forest release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/forest-release.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: nvpro-samples/dx12_forest_ray_tracing
+          ref: 86e32b7be0cdea001c2f5ec675ee4dffe64e331d
+          path: dx12_forest_ray_tracing
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: nvpro-samples/vk_forest_ray_tracing
+          ref: 2c1831f8f028f0319bb611658e59bcf6bd31ee90
+          path: vk_forest_ray_tracing
+          submodules: recursive
+          persist-credentials: false
+      - name: Install Vulkan SDK for nvpro_core2
+        shell: pwsh
+        run: |
+          $sdk = "$env:RUNNER_TEMP\VulkanSDK.exe"
+          Invoke-WebRequest https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe -OutFile $sdk
+          if ((Get-AuthenticodeSignature $sdk).Status -ne 'Valid') { throw 'Invalid SDK signature' }
+          $p = Start-Process $sdk -ArgumentList '--root C:\VulkanSDK\forest --accept-licenses --default-answer --confirm-command install' -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -or !(Test-Path C:\VulkanSDK\forest\Include\vulkan\vulkan.h)) { throw 'Vulkan SDK setup failed' }
+          'VULKAN_SDK=C:\VulkanSDK\forest' >> $env:GITHUB_ENV
+      - name: Package both renderers
+        shell: pwsh
+        run: |
+          $out = New-Item -ItemType Directory dist
+          foreach ($api in 'dx12','vk') {
+            Push-Location ($api + '_forest_ray_tracing')
+            try {
+              $dest = Join-Path $out.FullName $api
+              cmake -S . -B _build -G "Visual Studio 17 2022" -A x64
+              if ($LASTEXITCODE) { throw 'Configure failed' }
+              cmake --build _build --config Release --parallel 4
+              if ($LASTEXITCODE) { throw 'Build failed' }
+              python package.py $dest
+              if ($LASTEXITCODE) { throw 'Packaging failed' }
+              if (!(Test-Path "$dest/PACKAGE-LICENSES")) { throw 'Missing notices' }
+              Copy-Item LICENSE "$dest/LICENSE" -Force
+              git rev-parse HEAD | Set-Content "$dest/UPSTREAM.txt"
+            } finally { Pop-Location }
+          }
+      - name: Build and test installer
+        shell: pwsh
+        run: |
+          ./installer/build.ps1
+          "$((Get-FileHash Forest.exe).Hash)  Forest.exe" | Set-Content -Encoding ascii Forest.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forest-windows
+          path: |
+            Forest.exe
+            Forest.exe.sha256
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: forest-windows
+      - name: Publish Windows x64 installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c Forest.exe.sha256
+          gh release create installer-v1.0.0 Forest.exe Forest.exe.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Forest ray tracing | Windows x64" \
+            --notes "Download **Forest.exe** and keep it as your launcher. Choose DirectX 12 or Vulkan, then approve the shared NVIDIA asset download on first install. Use Options to uninstall. Requires Windows 10/11 x64, supported RTX hardware, Vulkan driver 616.92+ or DirectX 12 driver 621.01+ with Developer Mode and Resizable BAR. Allow 12 GB during setup. First launch can take several minutes. Unofficial unsigned installer by nicholas-girard. NVIDIA demo and third-party notices are included in the installed folder."
