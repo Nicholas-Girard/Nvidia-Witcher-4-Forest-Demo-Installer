@@ -19,12 +19,12 @@ jobs:
       - id: revision
         shell: pwsh
         run: '"sha=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT'
-      - name: Verify prior release and reuse the tested renderer binaries
+      - name: Verify v1.2.3 and reuse the tested renderer binaries
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download installer-v1.2.0 --repo "$env:GITHUB_REPOSITORY" --pattern Forest.exe --output baseline.exe
+          gh release download installer-v1.2.3 --repo "$env:GITHUB_REPOSITORY" --pattern Forest.exe --output baseline.exe
           if ($LASTEXITCODE) { throw 'Missing baseline' }
           ./installer/repack.ps1 -Baseline baseline.exe
           "$((Get-FileHash Forest.exe).Hash)  Forest.exe" | Set-Content -Encoding ascii Forest.exe.sha256
@@ -34,22 +34,20 @@ jobs:
           path: |
             Forest.exe
             Forest.exe.sha256
-  publish:
+  retire:
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: forest-windows
-      - name: Publish Windows x64 installer
-        env:
-          BUILD_REVISION: ${{ needs.build.outputs.revision }}
-          GH_TOKEN: ${{ github.token }}
+      - name: Retain verified v1.2.3 and retire superseded installer releases
+        shell: bash
         run: |
-          sha256sum -c Forest.exe.sha256
-          gh release create installer-v1.2.3 --latest Forest.exe Forest.exe.sha256 \
-            --repo "$GITHUB_REPOSITORY" --target "$BUILD_REVISION" \
-            --title "Forest ray tracing | DX12 Developer Mode setup" \
-            --notes "DX12 checks Windows Developer Mode before launch. Windows Settings opens directly if needed. Enable Developer Mode, approve any Windows prompt and return to the launcher to continue. Vulkan remains recommended and needs no Developer Mode. Hold Shift at startup to switch renderers. Existing installations can run this unsigned Forest.exe without downloading assets again."
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/latest" | jq -e '.id == 488809633 and .tag_name == "installer-v1.2.3" and any(.assets[]; .name == "Forest.exe" and .digest == "sha256:b149bd48bd82054a524f4477dc434fdd8e9198f25414fb637d9b8ecab2c18917")'
+          for tag in installer-v1.2.0 installer-v1.2.1 installer-v1.2.2; do
+            gh release delete "$tag" --cleanup-tag --yes
+          done

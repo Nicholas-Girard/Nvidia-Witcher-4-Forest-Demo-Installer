@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$Baseline)
 $ErrorActionPreference='Stop'
-$expected='f5263b1cdc585de46c3e711f17250d87a8ab997839b742197156a1a82bf78363'
-if ((Get-FileHash -LiteralPath $Baseline -Algorithm SHA256).Hash -ne $expected) { throw 'Unexpected installer-v1.2.0 SHA-256' }
+$expected='b149bd48bd82054a524f4477dc434fdd8e9198f25414fb637d9b8ecab2c18917'
+if ((Get-FileHash -LiteralPath $Baseline -Algorithm SHA256).Hash -ne $expected) { throw 'Unexpected installer-v1.2.3 SHA-256' }
 $assembly=[Reflection.Assembly]::LoadFile((Resolve-Path -LiteralPath $Baseline).Path)
 $zip=$assembly.GetManifestResourceStream('demo.zip')
 if (!$zip) { throw 'Missing renderer payload' }

@@ -2,7 +2,7 @@
 
 **[Download Forest.exe](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases/latest/download/Forest.exe)** · [Build status](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/actions/workflows/launcher-release.yml) · [Releases and checksums](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases)
 
-**Vulkan is the recommended working candidate.** The v1.2.3 launcher preserves the v1.2.0 [Vulkan revision](https://github.com/nvpro-samples/vk_forest_ray_tracing/tree/2c1831f8f028f0319bb611658e59bcf6bd31ee90) and binaries. DX12 remains a preview option. If you have a previous v1.2.x release installed, just run the new launcher. Hold Shift at startup to change renderers.
+**Vulkan is the recommended working candidate.** The v1.2.3 launcher preserves the tested [Vulkan revision](https://github.com/nvpro-samples/vk_forest_ray_tracing/tree/2c1831f8f028f0319bb611658e59bcf6bd31ee90) and binaries. DX12 also worked on an RTX 4090 with Windows Developer Mode enabled. Hold Shift at startup to change renderers.
 
 An unofficial launcher for NVIDIA's [DirectX 12](https://github.com/nvpro-samples/dx12_forest_ray_tracing) and [Vulkan](https://github.com/nvpro-samples/vk_forest_ray_tracing) forest research samples. This package contains no Witcher game content and has no affiliation with CD Projekt.
 
@@ -33,9 +33,9 @@ Exit code 1 covers several startup failures. Check the diagnostics window and `%
 
 ## Maintainers
 
-The **Pinned renderer launcher release** workflow downloads the original v1.2.0 installer, checks its SHA-256, verifies the renderer payload and rebuilds the launcher. To reproduce locally, run `.\installer\repack.ps1 -Baseline .\baseline.exe` with the original v1.2.0 release saved as baseline.exe. Use a fresh release tag for each update.
+The **Pinned renderer launcher release** workflow downloads the verified v1.2.3 installer, checks its SHA-256, verifies the renderer payload and rebuilds the launcher. To reproduce locally, run `.\installer\repack.ps1 -Baseline .\baseline.exe` with the verified v1.2.3 release saved as baseline.exe.
 
-The original **Windows forest release** workflow builds both renderers from source. Update its existing v1.2.0 tag before publishing another full build.
+The original **Windows forest release** workflow builds both renderers from source. Both workflows run manually. Leave the tag blank for a build check or supply a fresh `installer-v` tag on main to publish.
 
 The workflow builds the pinned upstream revisions with recursive submodules. The resulting program folders record the commit IDs in UPSTREAM.txt. Review upstream changes and SDK licensing before distribution. The Vulkan SDK is downloaded from LunarG at build time. The CI runner installs the LunarG SDK with license acceptance. Users of the finished launcher need no build SDK.
 
