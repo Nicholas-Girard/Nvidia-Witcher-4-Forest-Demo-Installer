@@ -1,9 +1,11 @@
 name: Pinned renderer launcher release
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/launcher-release.yml']
+    inputs:
+      tag:
+        description: 'New installer tag (leave empty to build only)'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -34,20 +36,24 @@ jobs:
           path: |
             Forest.exe
             Forest.exe.sha256
-  retire:
+  publish:
+    if: github.ref == 'refs/heads/main' && startsWith(inputs.tag, 'installer-v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     steps:
-      - name: Retain verified v1.2.3 and retire superseded installer releases
-        shell: bash
+      - uses: actions/download-artifact@v4
+        with:
+          name: forest-windows
+      - name: Publish Windows x64 installer
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          BUILD_REVISION: ${{ needs.build.outputs.revision }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          gh api "repos/$GH_REPO/releases/latest" | jq -e '.id == 488809633 and .tag_name == "installer-v1.2.3" and any(.assets[]; .name == "Forest.exe" and .digest == "sha256:b149bd48bd82054a524f4477dc434fdd8e9198f25414fb637d9b8ecab2c18917")'
-          for tag in installer-v1.2.0 installer-v1.2.1 installer-v1.2.2; do
-            gh release delete "$tag" --cleanup-tag --yes
-          done
+          sha256sum -c Forest.exe.sha256
+          gh release create "$RELEASE_TAG" --latest Forest.exe Forest.exe.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$BUILD_REVISION" \
+            --title "Forest ray tracing | DX12 Developer Mode setup" \
+            --notes "DX12 checks Windows Developer Mode before launch. Windows Settings opens directly if needed. Enable Developer Mode, approve any Windows prompt and return to the launcher to continue. Vulkan remains recommended and needs no Developer Mode. Hold Shift at startup to switch renderers. Existing installations can run this unsigned Forest.exe without downloading assets again."
