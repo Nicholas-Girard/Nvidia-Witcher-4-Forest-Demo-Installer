@@ -82,19 +82,20 @@ class Forest : Form {
         play.Visible=!installed;
         play.Text="Download assets";
         status.Text=installed?"Choose a renderer to launch. The first scene bake can take several minutes.":"One asset download for both demos. Select a renderer during setup.";
+        if(returningFromSettings) status.Text=SettingsHint;
         bar.Value=0;
     }
     void OfferRemoval() {
         if(Ask("installer created by nicholas-girard\nAll rights to NVIDIA-owned content belong to NVIDIA.\nThird-party components retain their respective licenses.\n\nUninstall both forest demos, assets and cache? This also deletes any files you added to the folder below.\n\n"+Root+"\n\nChoose No to keep the installation. The launcher stays available either way.")) {
+            returningFromSettings=false;
             Remove(Root);
             selected=null; dx.Text=DxCaption; vk.Text="Vulkan (recommended)";
             dx.BackColor=vk.BackColor=Color.FromArgb(42,73,65);
         }
     }
     async void Choose(object sender,EventArgs e) {
+        returningFromSettings=false;
         if(sender==dx) {
-            // A download may complete while the Settings dialog is open.
-            // Clear any prior choice so it cannot launch behind the prompt.
             selected=null;
             vk.Text="Vulkan (recommended)"; dx.Text=DxCaption;
             dx.BackColor=vk.BackColor=Color.FromArgb(42,73,65);
@@ -110,28 +111,19 @@ class Forest : Form {
     static bool NeedsSettings(string api,string mode) {
         return api=="dx12" && mode!="enabled";
     }
+    bool returningFromSettings;
+    const string SettingsHint="Enable Developer Mode in Windows Settings, then return here for DX12 or choose Vulkan.";
     bool CheckDx() {
         if(!NeedsSettings("dx12",DeveloperMode())) return true;
-        using(Form prompt=new Form { Text="DirectX 12 | Windows Developer Mode",StartPosition=FormStartPosition.CenterParent,
-              ClientSize=new Size(514,218),Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false })
-        using(var timer=new System.Windows.Forms.Timer { Interval=900 }) {
-            Label message=new Label { Text="DirectX 12 needs Windows Developer Mode. Open Settings, turn it on and approve any Windows prompt. This system-wide setting stays on after you quit or uninstall the demo.\n\nThe launcher will detect the change and continue. You can go back and choose Vulkan without changing Windows settings." };
-            message.SetBounds(18,15,478,135);
-            Button open=new Button { Text="Open Windows Settings" };
-            Button cancel=new Button { Text="Back to launcher",DialogResult=DialogResult.Cancel };
-            open.SetBounds(18,164,232,38); cancel.SetBounds(264,164,232,38);
-            prompt.Controls.AddRange(new Control[]{message,open,cancel});
-            prompt.CancelButton=cancel;
-            open.Click+=delegate {
-                try { Process.Start(new ProcessStartInfo("ms-settings:developers"){UseShellExecute=true}); }
-                catch(Exception) { MessageBox.Show(prompt,"Search for Developer Mode in Windows Settings."); }
-            };
-            timer.Tick+=delegate {
-                if(!NeedsSettings("dx12",DeveloperMode())) prompt.DialogResult=DialogResult.OK;
-            };
-            timer.Start();
-            return prompt.ShowDialog(this)==DialogResult.OK;
+        returningFromSettings=true;
+        status.Text=SettingsHint;
+        try {
+            Process.Start(new ProcessStartInfo("ms-settings:developers"){UseShellExecute=true});
+        } catch(Exception) {
+            returningFromSettings=false;
+            MessageBox.Show("Search Windows Settings for Developer Mode, then select DirectX 12 again.");
         }
+        return false;
     }
     static string DeveloperMode() {
         try {
@@ -232,6 +224,12 @@ class Forest : Form {
                 } catch(Exception ex) { MessageBox.Show(ex.Message); }
             }).Enabled=Owned(Root);
             menu.Show(options,0,options.Height);
+        };
+        Activated+=delegate {
+            if(!returningFromSettings) return;
+            returningFromSettings=false;
+            if(!NeedsSettings("dx12",DeveloperMode())) Choose(dx,EventArgs.Empty);
+            else status.Text="Developer Mode is still off or unavailable. Select Vulkan or retry DX12.";
         };
         Shown+=async delegate {
             try {
