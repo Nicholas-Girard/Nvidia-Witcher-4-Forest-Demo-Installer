@@ -11,7 +11,7 @@ using System.Windows.Forms;
 
 class Forest : Form {
     const string Url = "https://developer.download.nvidia.com/ProGraphics/nvpro-samples/forest_ray_tracing_assets_20261112.zip";
-    Button dx=new Button { Text="DirectX 12" }, vk=new Button { Text="Vulkan" };
+    Button dx=new Button { Text="DirectX 12 (preview)" }, vk=new Button { Text="Vulkan (recommended)" };
     string selected;
     static string Binary(string dir,string api) {
         return Path.Combine(dir,api,api+"_forest_ray_tracing.exe");
@@ -83,9 +83,9 @@ class Forest : Form {
         bar.Value=0;
     }
     void OfferRemoval() {
-        if(Ask("installer created by nicholas-girard\nAll rights to NVIDIA-owned content belong to NVIDIA.\nThird-party components retain their respective licenses.\n\nUninstall both forest demos, assets and cache? This also deletes any files you added to the folder below.\\n\\n"+Root+"\\n\\nChoose No to keep the installation. The launcher stays available either way.")) {
+        if(Ask("installer created by nicholas-girard\nAll rights to NVIDIA-owned content belong to NVIDIA.\nThird-party components retain their respective licenses.\n\nUninstall both forest demos, assets and cache? This also deletes any files you added to the folder below.\n\n"+Root+"\n\nChoose No to keep the installation. The launcher stays available either way.")) {
             Remove(Root);
-            selected=null; dx.Text="DirectX 12"; vk.Text="Vulkan";
+            selected=null; dx.Text="DirectX 12 (preview)"; vk.Text="Vulkan (recommended)";
             dx.BackColor=vk.BackColor=Color.FromArgb(42,73,65);
         }
     }
@@ -93,32 +93,95 @@ class Forest : Form {
         selected=sender==dx?"dx12":"vk";
         dx.BackColor=sender==dx?Color.FromArgb(28,125,82):Color.FromArgb(42,73,65);
         vk.BackColor=sender==vk?Color.FromArgb(28,125,82):Color.FromArgb(42,73,65);
-        dx.Text=sender==dx?"DirectX 12  /  Selected":"DirectX 12";
-        vk.Text=sender==vk?"Vulkan  /  Selected":"Vulkan";
+        dx.Text=sender==dx?"DirectX 12  /  Selected":"DirectX 12 (preview)";
+        vk.Text=sender==vk?"Vulkan  /  Selected":"Vulkan (recommended)";
         if(!busy) await RunDemo();
+    }
+    static string DeveloperMode() {
+        try {
+            const string key="AllowDevelopmentWithoutDevLicense";
+            object policy=Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Appx",key,null);
+            object value=policy??Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock",key,0);
+            return Convert.ToInt32(value)==1?"enabled":"not enabled";
+        } catch(Exception) { return "unknown"; }
+    }
+    static string RuntimeProblem(string dir) {
+        foreach(string file in new[]{"D3D12Core.dll","d3d12SDKLayers.dll"}) {
+            string path=Path.Combine(dir,"D3D12",file);
+            if(!File.Exists(path)) return "Missing "+file+".";
+            if(FileVersionInfo.GetVersionInfo(path).FileMinorPart!=722) return file+" does not match SDK 722.";
+        }
+        return "";
+    }
+    static string Diagnose(string log,string mode,string runtime) {
+        if(runtime!="") return runtime+" Restore the packaged D3D12 folder or reinstall the demo.";
+        string lower=log.ToLowerInvariant();
+        if(lower.Contains("0x887e0003")||lower.Contains("d3d12enableexperimentalfeatures failed"))
+            return (lower.Contains("0x887e0003")?"0x887E0003: Windows rejected the Agility SDK configuration. ":"Failed to enable experimental DX12 features. ")+
+                "The SDK 722 files are present. "+(mode=="enabled"?"Check Windows updates, driver 621.01+ and preview feature support.":"Check Developer Mode in Windows Settings. The preview SDK requires it.");
+        if(lower.Contains("gpu upload heap is not available")) return "The GPU upload heap is unavailable. Check Resizable BAR in NVIDIA System Information.";
+        if(lower.Contains("partitioned tlas and cluster acceleration structures are not available")) return "The driver or SDK lacks required terrain features. Check Developer Mode and NVIDIA driver 621.01+.";
+        if(lower.Contains("out of memory")||lower.Contains("e_outofmemory")) return "Allocation failed. Close other GPU-intensive applications and retry.";
+        return "Check the latest renderer output below. You can switch renderers without reinstalling.";
+    }
+    static string NativeLog(string dir,string api) {
+        return Path.Combine(dir,"log_"+api+"_forest_ray_tracing.txt");
+    }
+    static string FreshTail(string file,DateTime before) {
+        try {
+            if(!File.Exists(file)||File.GetLastWriteTimeUtc(file)==before) return "";
+            using(FileStream f=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite)) {
+                f.Position=Math.Max(0,f.Length-16384);
+                using(StreamReader reader=new StreamReader(f)) return reader.ReadToEnd();
+            }
+        } catch(IOException) { return ""; } catch(UnauthorizedAccessException) { return ""; }
+    }
+    void Failure(int code,string file,DateTime before) {
+        string tail=FreshTail(file,before);
+        string dir=Path.GetDirectoryName(Demo);
+        string mode=DeveloperMode();
+        string reason=selected=="dx12"?Diagnose(tail,mode,RuntimeProblem(dir)):"Check NVIDIA driver 616.92+ and Vulkan extension support.";
+        string report=(selected=="dx12"?"DirectX 12":"Vulkan")+" exited with code "+code+
+            "\r\n\r\n"+reason+"\r\n\r\nWindows Developer Mode: "+mode+"\r\n"+DateTime.Now.ToString("s")+
+            "\r\n"+(tail==""?"No new renderer log was found.":file+"\r\n\r\n"+tail);
+        string save=Path.Combine(Root,"last-failure.txt");
+        try { File.WriteAllText(save,report); report+="\r\n\r\nSaved locally: "+save; }
+        catch(Exception) { report+="\r\nCould not save this report."; }
+        using(Form dialog=new Form { Text="Forest | Launch diagnostics",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(640,400),Font=Font }) {
+            TextBox box=new TextBox { Multiline=true, ReadOnly=true, ScrollBars=ScrollBars.Vertical,Text=report, Dock=DockStyle.Fill };
+            FlowLayoutPanel row=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=48 };
+            Button close=new Button { Text="Back to launcher",AutoSize=true,DialogResult=DialogResult.Cancel };
+            Button copy=new Button { Text="Copy report",AutoSize=true };
+            copy.Click+=delegate { try { Clipboard.SetText(report); copy.Text="Copied"; } catch(Exception) { box.SelectAll(); box.Focus(); } };
+            row.Controls.Add(close); row.Controls.Add(copy);
+            if(selected=="dx12") {
+                Button settings=new Button { Text="Developer settings",AutoSize=true };
+                settings.Click+=delegate { try { Process.Start(new ProcessStartInfo("ms-settings:developers"){UseShellExecute=true}); } catch(Exception) { MessageBox.Show("Search Windows Settings for Developer Mode."); } };
+                row.Controls.Add(settings);
+            }
+            dialog.Controls.Add(box); dialog.Controls.Add(row); dialog.CancelButton=close;
+            dialog.Shown+=delegate { box.Select(0,0); box.ScrollToCaret(); };
+            dialog.ShowDialog(this);
+        }
     }
     Forest() {
         Text="Forest  /  RTX"; StartPosition=FormStartPosition.CenterScreen;
         ClientSize=new Size(554,326); FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
         Font=new Font("Segoe UI",10); BackColor=Color.FromArgb(16,38,34); ForeColor=Color.White;
         Label title=new Label { Text="Forest ray tracing",Font=new Font("Segoe UI",22,FontStyle.Bold),AutoSize=true,Location=new Point(22,14) };
-        Label note=new Label { Text="DX12 requires driver 621.01+, Developer Mode and Resizable BAR.\\nVulkan requires driver 616.92+ and compatible RTX hardware.",AutoSize=true,Location=new Point(27,66) };
-        dx.SetBounds(30,119,240,44); vk.SetBounds(284,119,240,44);
+        Label note=new Label { Text="DX12 requires driver 621.01+, Developer Mode and Resizable BAR.\nVulkan requires driver 616.92+ and compatible RTX hardware.",AutoSize=true,Location=new Point(27,66) };
+        vk.SetBounds(30,119,240,44); dx.SetBounds(284,119,240,44);
         status.SetBounds(27,179,500,42); bar.SetBounds(30,225,494,10);
         play.SetBounds(30,255,310,44); options.SetBounds(358,255,166,44);
         foreach(Button b in new[]{play,options,dx,vk}) {
             b.FlatStyle=FlatStyle.Flat; b.FlatAppearance.BorderSize=0;
             b.BackColor=Color.FromArgb(42,73,65);
         }
+        vk.BackColor=Color.FromArgb(28,125,82);
         options.Text="Options";
         Controls.AddRange(new Control[]{title,note,dx,vk,status,bar,play,options});
         dx.Click+=Choose; vk.Click+=Choose;
-        try {
-            object mode=Microsoft.Win32.Registry.GetValue(
-                @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock",
-                "AllowDevelopmentWithoutDevLicense",0);
-            if(Convert.ToInt32(mode)!=1) note.Text="Developer Mode is off. Try Vulkan first (driver 616.92+).\\nDX12 requires Developer Mode, Resizable BAR and driver 621.01+.";
-        } catch(System.Security.SecurityException) {} catch(UnauthorizedAccessException) {}
+        if(DeveloperMode()=="not enabled") note.Text="Vulkan recommended. Windows Developer Mode appears off.\nDX12 preview requires Developer Mode, Resizable BAR and 621.01+.";
         options.Click+=delegate {
             ContextMenuStrip menu=new ContextMenuStrip();
             menu.Items.Add("installer by nicholas-girard").Enabled=false;
@@ -161,7 +224,7 @@ class Forest : Form {
                     client.DownloadProgressChanged+=delegate(object sender,DownloadProgressChangedEventArgs e) {
                         bar.Style=e.TotalBytesToReceive>0?ProgressBarStyle.Blocks:ProgressBarStyle.Marquee;
                         bar.Value=Math.Max(0,Math.Min(100,e.ProgressPercentage));
-                        status.Text="Downloading from NVIDIA   /   "+(e.BytesReceived/1048576)+" MiB"+(e.TotalBytesToReceive>0?"   /   "+bar.Value+"%":"")+"\\n"+(selected==null?"Choose a renderer above.":"Your selection will launch when ready.");
+                        status.Text="Downloading from NVIDIA   /   "+(e.BytesReceived/1048576)+" MiB"+(e.TotalBytesToReceive>0?"   /   "+bar.Value+"%":"")+"\n"+(selected==null?"Choose a renderer above.":"Your selection will launch when ready.");
                     };
                     await client.DownloadFileTaskAsync(new Uri(Url),zip);
                 }
@@ -176,6 +239,10 @@ class Forest : Form {
             bar.Style=ProgressBarStyle.Blocks; bar.Value=100;
             string scene=Scene(Path.Combine(Root,"assets"));
             status.Text="Demo running. Close the demo to return to Options.";
+            string log=NativeLog(Path.GetDirectoryName(Demo),selected);
+            DateTime before=File.GetLastWriteTimeUtc(log);
+            if(selected=="dx12" && DeveloperMode()=="not enabled" &&
+               !Ask("Windows Developer Mode appears off. DX12 uses a preview SDK that requires it.\n\nTry DX12 anyway? Choose No to return to the launcher and select Vulkan.")) return;
             using(Process p=Process.Start(new ProcessStartInfo(Demo,"\""+scene+"\""){WorkingDirectory=Path.GetDirectoryName(Demo),UseShellExecute=false})) {
                 await Task.Run(()=>p.WaitForExit());
                 if(p.ExitCode==0) {
@@ -185,7 +252,7 @@ class Forest : Form {
                     catch(Exception ex) { MessageBox.Show("Unable to save renderer preference: "+ex.Message); }
                     OfferRemoval();
                 }
-                else MessageBox.Show("Demo exited with code "+p.ExitCode+". Check the requirements for the selected renderer.");
+                else Failure(p.ExitCode,log,before);
             }
         } catch(OperationCanceledException) { }
         catch(Exception ex) { MessageBox.Show(ex.Message,"Forest / RTX"); }
@@ -229,6 +296,12 @@ class Forest : Form {
             Remember(dest,"dx12");
             File.Delete(Scene(Path.Combine(dest,"assets")));
             if(Resume(dest)!=null) return 11;
+            if(!Diagnose("0x887e0003","not enabled","").Contains("Developer Mode")) return 12;
+            if(!Diagnose("GPU upload heap is not available","enabled","").Contains("Resizable BAR")) return 13;
+            if(!Diagnose("0x887E0003","enabled","Missing D3D12Core.dll.").StartsWith("Missing")) return 14;
+            string log=NativeLog(dest,"dx12");
+            File.WriteAllText(log,"0x887E0003");
+            if(FreshTail(log,File.GetLastWriteTimeUtc(log))!=""||FreshTail(log,DateTime.MinValue)!="0x887E0003") return 15;
             Remove(dest);
             return Directory.Exists(dest)||!File.Exists(zip)?6:0;
         } finally { Directory.Delete(tmp,true); }
