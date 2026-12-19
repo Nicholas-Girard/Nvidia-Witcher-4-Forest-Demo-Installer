@@ -11,7 +11,9 @@ using System.Windows.Forms;
 
 class Forest : Form {
     const string Url = "https://developer.download.nvidia.com/ProGraphics/nvpro-samples/forest_ray_tracing_assets_20261112.zip";
-    Button dx=new Button { Text="DirectX 12 (preview)" }, vk=new Button { Text="Vulkan (recommended)" };
+    const string DxNotice="(Requires Admin Approval for Windows Developer Mode)";
+    const string DxCaption="DirectX 12\n"+DxNotice;
+    Button dx=new Button { Text=DxCaption }, vk=new Button { Text="Vulkan (recommended)" };
     string selected;
     static string Binary(string dir,string api) {
         return Path.Combine(dir,api,api+"_forest_ray_tracing.exe");
@@ -85,17 +87,51 @@ class Forest : Form {
     void OfferRemoval() {
         if(Ask("installer created by nicholas-girard\nAll rights to NVIDIA-owned content belong to NVIDIA.\nThird-party components retain their respective licenses.\n\nUninstall both forest demos, assets and cache? This also deletes any files you added to the folder below.\n\n"+Root+"\n\nChoose No to keep the installation. The launcher stays available either way.")) {
             Remove(Root);
-            selected=null; dx.Text="DirectX 12 (preview)"; vk.Text="Vulkan (recommended)";
+            selected=null; dx.Text=DxCaption; vk.Text="Vulkan (recommended)";
             dx.BackColor=vk.BackColor=Color.FromArgb(42,73,65);
         }
     }
     async void Choose(object sender,EventArgs e) {
+        if(sender==dx) {
+            // A download may complete while the Settings dialog is open.
+            // Clear any prior choice so it cannot launch behind the prompt.
+            selected=null;
+            vk.Text="Vulkan (recommended)"; dx.Text=DxCaption;
+            dx.BackColor=vk.BackColor=Color.FromArgb(42,73,65);
+            if(!CheckDx()) return;
+        }
         selected=sender==dx?"dx12":"vk";
         dx.BackColor=sender==dx?Color.FromArgb(28,125,82):Color.FromArgb(42,73,65);
         vk.BackColor=sender==vk?Color.FromArgb(28,125,82):Color.FromArgb(42,73,65);
-        dx.Text=sender==dx?"DirectX 12  /  Selected":"DirectX 12 (preview)";
+        dx.Text=sender==dx?"DirectX 12  /  Selected\n"+DxNotice:DxCaption;
         vk.Text=sender==vk?"Vulkan  /  Selected":"Vulkan (recommended)";
         if(!busy) await RunDemo();
+    }
+    static bool NeedsSettings(string api,string mode) {
+        return api=="dx12" && mode!="enabled";
+    }
+    bool CheckDx() {
+        if(!NeedsSettings("dx12",DeveloperMode())) return true;
+        using(Form prompt=new Form { Text="DirectX 12 | Windows Developer Mode",StartPosition=FormStartPosition.CenterParent,
+              ClientSize=new Size(514,218),Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false })
+        using(var timer=new System.Windows.Forms.Timer { Interval=900 }) {
+            Label message=new Label { Text="DirectX 12 needs Windows Developer Mode. Open Settings, turn it on and approve any Windows prompt. This system-wide setting stays on after you quit or uninstall the demo.\n\nThe launcher will detect the change and continue. You can go back and choose Vulkan without changing Windows settings." };
+            message.SetBounds(18,15,478,135);
+            Button open=new Button { Text="Open Windows Settings" };
+            Button cancel=new Button { Text="Back to launcher",DialogResult=DialogResult.Cancel };
+            open.SetBounds(18,164,232,38); cancel.SetBounds(264,164,232,38);
+            prompt.Controls.AddRange(new Control[]{message,open,cancel});
+            prompt.CancelButton=cancel;
+            open.Click+=delegate {
+                try { Process.Start(new ProcessStartInfo("ms-settings:developers"){UseShellExecute=true}); }
+                catch(Exception) { MessageBox.Show(prompt,"Search for Developer Mode in Windows Settings."); }
+            };
+            timer.Tick+=delegate {
+                if(!NeedsSettings("dx12",DeveloperMode())) prompt.DialogResult=DialogResult.OK;
+            };
+            timer.Start();
+            return prompt.ShowDialog(this)==DialogResult.OK;
+        }
     }
     static string DeveloperMode() {
         try {
@@ -166,13 +202,13 @@ class Forest : Form {
     }
     Forest() {
         Text="Forest  /  RTX"; StartPosition=FormStartPosition.CenterScreen;
-        ClientSize=new Size(554,326); FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
+        ClientSize=new Size(554,370); FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
         Font=new Font("Segoe UI",10); BackColor=Color.FromArgb(16,38,34); ForeColor=Color.White;
         Label title=new Label { Text="Forest ray tracing",Font=new Font("Segoe UI",22,FontStyle.Bold),AutoSize=true,Location=new Point(22,14) };
         Label note=new Label { Text="DX12 requires driver 621.01+, Developer Mode and Resizable BAR.\nVulkan requires driver 616.92+ and compatible RTX hardware.",AutoSize=true,Location=new Point(27,66) };
-        vk.SetBounds(30,119,240,44); dx.SetBounds(284,119,240,44);
-        status.SetBounds(27,179,500,42); bar.SetBounds(30,225,494,10);
-        play.SetBounds(30,255,310,44); options.SetBounds(358,255,166,44);
+        vk.SetBounds(30,119,198,86); dx.SetBounds(240,119,284,86);
+        status.SetBounds(27,221,500,42); bar.SetBounds(30,267,494,10);
+        play.SetBounds(30,297,310,44); options.SetBounds(358,297,166,44);
         foreach(Button b in new[]{play,options,dx,vk}) {
             b.FlatStyle=FlatStyle.Flat; b.FlatAppearance.BorderSize=0;
             b.BackColor=Color.FromArgb(42,73,65);
@@ -181,10 +217,13 @@ class Forest : Form {
         options.Text="Options";
         Controls.AddRange(new Control[]{title,note,dx,vk,status,bar,play,options});
         dx.Click+=Choose; vk.Click+=Choose;
-        if(DeveloperMode()=="not enabled") note.Text="Vulkan recommended. Windows Developer Mode appears off.\nDX12 preview requires Developer Mode, Resizable BAR and 621.01+.";
+
         options.Click+=delegate {
             ContextMenuStrip menu=new ContextMenuStrip();
             menu.Items.Add("installer by nicholas-girard").Enabled=false;
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("DirectX 12 "+DxNotice,null,delegate { Choose(dx,EventArgs.Empty); });
+            menu.Items.Add("Vulkan (recommended)",null,delegate { Choose(vk,EventArgs.Empty); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Uninstall demo...",null,delegate {
                 try {
@@ -235,14 +274,13 @@ class Forest : Form {
                 File.Delete(zip);
             }
             if(selected==null) return;
+            if(selected=="dx12" && !CheckDx()) { selected=null; return; }
             dx.Enabled=vk.Enabled=play.Enabled=false;
             bar.Style=ProgressBarStyle.Blocks; bar.Value=100;
             string scene=Scene(Path.Combine(Root,"assets"));
             status.Text="Demo running. Close the demo to return to Options.";
             string log=NativeLog(Path.GetDirectoryName(Demo),selected);
             DateTime before=File.GetLastWriteTimeUtc(log);
-            if(selected=="dx12" && DeveloperMode()=="not enabled" &&
-               !Ask("Windows Developer Mode appears off. DX12 uses a preview SDK that requires it.\n\nTry DX12 anyway? Choose No to return to the launcher and select Vulkan.")) return;
             using(Process p=Process.Start(new ProcessStartInfo(Demo,"\""+scene+"\""){WorkingDirectory=Path.GetDirectoryName(Demo),UseShellExecute=false})) {
                 await Task.Run(()=>p.WaitForExit());
                 if(p.ExitCode==0) {
@@ -302,6 +340,9 @@ class Forest : Form {
             string log=NativeLog(dest,"dx12");
             File.WriteAllText(log,"0x887E0003");
             if(FreshTail(log,File.GetLastWriteTimeUtc(log))!=""||FreshTail(log,DateTime.MinValue)!="0x887E0003") return 15;
+            if(NeedsSettings("vk","not enabled") || NeedsSettings("vk","unknown") ||
+               NeedsSettings("dx12","enabled") || !NeedsSettings("dx12","not enabled") ||
+               !NeedsSettings("dx12","unknown")) return 16;
             Remove(dest);
             return Directory.Exists(dest)||!File.Exists(zip)?6:0;
         } finally { Directory.Delete(tmp,true); }
