@@ -2,7 +2,7 @@
 
 **[Download Forest.exe](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases/latest/download/Forest.exe)** · [Build status](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/actions/workflows/launcher-release.yml) · [Releases and checksums](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases)
 
-**Vulkan is the recommended working candidate.** The v1.2.1 launcher preserves the v1.2.0 [Vulkan revision](https://github.com/nvpro-samples/vk_forest_ray_tracing/tree/2c1831f8f028f0319bb611658e59bcf6bd31ee90) and binaries. DX12 remains a preview option. If you have v1.2.0 installed, just run the new launcher. Hold Shift at startup to change renderers.
+**Vulkan is the recommended working candidate.** The v1.2.2 launcher preserves the v1.2.0 [Vulkan revision](https://github.com/nvpro-samples/vk_forest_ray_tracing/tree/2c1831f8f028f0319bb611658e59bcf6bd31ee90) and binaries. DX12 remains a preview option. If you have v1.2.0 or v1.2.1 installed, just run the new launcher. Hold Shift at startup to change renderers.
 
 An unofficial launcher for NVIDIA's [DirectX 12](https://github.com/nvpro-samples/dx12_forest_ray_tracing) and [Vulkan](https://github.com/nvpro-samples/vk_forest_ray_tracing) forest research samples. This package contains no Witcher game content and has no affiliation with CD Projekt.
 
@@ -13,7 +13,11 @@ An unofficial launcher for NVIDIA's [DirectX 12](https://github.com/nvpro-sample
 3. Click **DirectX 12** or **Vulkan** while the download runs. You can change your selection until launch. If you haven't chosen yet, the launcher waits. When both the scene and your selection are ready, the corresponding NVIDIA executable opens with the extracted `.nvforest` file. Allow several minutes for the first cache build.
 4. After a normal exit, choose **No** to keep both demos, or **Yes** to delete both programs, assets, cache and any files added inside the install directory. You can also use **Options → Uninstall demo**. The separate Forest.exe launcher stays available for reinstall.
 
-**Next launch** — Forest.exe checks its installation marker, the saved renderer executable and a .nvforest scene. After a successful exit it remembers your renderer in launcher.ini. Double-click Forest.exe to jump back into the same demo. Hold **Shift** as the launcher opens to choose again or uninstall without starting the demo. You can also pick the other renderer after quitting. If files are missing, use Options to uninstall and reinstall. If Developer Mode is off, the launcher suggests Vulkan based on that setting alone. It does not benchmark your GPU.
+**Next launch** — Forest.exe checks its installation marker, the saved renderer executable and a .nvforest scene. After a successful exit it remembers your renderer in launcher.ini. Double-click Forest.exe to jump back into the same demo. Hold **Shift** as the launcher opens to choose again or uninstall without starting the demo. You can also pick the other renderer after quitting. If files are missing, use Options to uninstall and reinstall. Both renderers are also available under **Options**.
+
+**DirectX 12 (Requires Admin Approval for Windows Developer Mode)**
+
+The launcher checks Developer Mode when you select DX12 or resume it. If it is already on, no prompt is needed. Otherwise choose **Open Windows Settings**, turn on Developer Mode and approve any Windows prompt. The launcher detects the change and continues. Developer Mode applies system-wide and remains on after uninstall. On managed PCs where this setting is blocked, choose **Back to launcher** and use Vulkan.
 
 Windows 10/11 x64 with .NET Framework 4.8, a compatible NVIDIA RTX GPU and 32 GB recommended RAM. Allow roughly 12 GB free during setup. NVIDIA estimates about 4 GB of assets plus 1.4 GB of cache. Check each upstream project for exact capabilities. Vulkan requires driver 616.92+ and specific extensions. DirectX 12 requires 621.01+, Developer Mode and Resizable BAR. The launcher changes no system settings.
 
