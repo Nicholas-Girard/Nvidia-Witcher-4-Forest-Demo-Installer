@@ -1,8 +1,8 @@
 # Nvidia-Witcher-4-Forest-Demo-Installer
 
-**[Download Forest.exe](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases/latest/download/Forest.exe)** · [Build status](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/actions/workflows/forest-release.yml) · [Releases and checksums](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases)
+**[Download Forest.exe](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases/latest/download/Forest.exe)** · [Build status](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/actions/workflows/launcher-release.yml) · [Releases and checksums](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases)
 
-The download becomes available after the first successful release.
+**Vulkan is the recommended working candidate.** The v1.2.1 launcher preserves the v1.2.0 [Vulkan revision](https://github.com/nvpro-samples/vk_forest_ray_tracing/tree/2c1831f8f028f0319bb611658e59bcf6bd31ee90) and binaries. DX12 remains a preview option. If you have v1.2.0 installed, just run the new launcher. Hold Shift at startup to change renderers.
 
 An unofficial launcher for NVIDIA's [DirectX 12](https://github.com/nvpro-samples/dx12_forest_ray_tracing) and [Vulkan](https://github.com/nvpro-samples/vk_forest_ray_tracing) forest research samples. This package contains no Witcher game content and has no affiliation with CD Projekt.
 
@@ -19,9 +19,19 @@ Windows 10/11 x64 with .NET Framework 4.8, a compatible NVIDIA RTX GPU and 32 GB
 
 Files live under %LOCALAPPDATA%\NicholasGirard\ForestRTX-v1. Each program has its own runtime and license folder. The shared assets retain their own README and licenses. If setup is interrupted by a crash, check the adjacent .staging directory and temporary zip before retrying.
 
+## DX12 startup diagnostics
+
+Exit code 1 covers several startup failures. Check the diagnostics window and `%LOCALAPPDATA%\NicholasGirard\ForestRTX-v1\dx12\log_dx12_forest_ray_tracing.txt`. The launcher saves its latest failure report to `last-failure.txt` in the install folder. Reports stay local. Review paths and device information before sharing.
+
+- **0x887E0003** means Windows rejected the Direct3D 12 SDK configuration. If the bundled runtime matches SDK 722, check [Windows Developer Mode](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode) first. The launcher opens Settings only on request. Developer Mode is a system-wide choice. You can use Vulkan instead.
+- **Missing or mismatched runtime** means the files in `dx12\D3D12` need repair. Use the packaged files, never a DLL from a third-party download site.
+- **GPU upload heap unavailable** points to Resizable BAR. Check NVIDIA System Information before making firmware changes.
+
 ## Maintainers
 
-Changes to the release workflow on main trigger a build. You can also run **Windows forest release** manually in Actions. A successful run publishes installer-v1.2.0 with Forest.exe and a SHA-256 file. Choose a new tag in the workflow before later releases.
+The **Pinned renderer launcher release** workflow downloads the original v1.2.0 installer, checks its SHA-256, verifies the renderer payload and rebuilds the launcher. To reproduce locally, run `.\installer\repack.ps1 -Baseline .\baseline.exe` with the original v1.2.0 release saved as baseline.exe. Use a fresh release tag for each update.
+
+The original **Windows forest release** workflow builds both renderers from source. Update its existing v1.2.0 tag before publishing another full build.
 
 The workflow builds the pinned upstream revisions with recursive submodules. The resulting program folders record the commit IDs in UPSTREAM.txt. Review upstream changes and SDK licensing before distribution. The Vulkan SDK is downloaded from LunarG at build time. The CI runner installs the LunarG SDK with license acceptance. Users of the finished launcher need no build SDK.
 
