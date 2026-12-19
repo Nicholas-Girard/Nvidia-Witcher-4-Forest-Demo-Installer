@@ -2,7 +2,7 @@
 
 **[Download Forest.exe](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases/latest/download/Forest.exe)** · [Build status](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/actions/workflows/launcher-release.yml) · [Releases and checksums](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases)
 
-**Vulkan is the recommended working candidate.** The v1.2.2 launcher preserves the v1.2.0 [Vulkan revision](https://github.com/nvpro-samples/vk_forest_ray_tracing/tree/2c1831f8f028f0319bb611658e59bcf6bd31ee90) and binaries. DX12 remains a preview option. If you have v1.2.0 or v1.2.1 installed, just run the new launcher. Hold Shift at startup to change renderers.
+**Vulkan is the recommended working candidate.** The v1.2.3 launcher preserves the v1.2.0 [Vulkan revision](https://github.com/nvpro-samples/vk_forest_ray_tracing/tree/2c1831f8f028f0319bb611658e59bcf6bd31ee90) and binaries. DX12 remains a preview option. If you have a previous v1.2.x release installed, just run the new launcher. Hold Shift at startup to change renderers.
 
 An unofficial launcher for NVIDIA's [DirectX 12](https://github.com/nvpro-samples/dx12_forest_ray_tracing) and [Vulkan](https://github.com/nvpro-samples/vk_forest_ray_tracing) forest research samples. This package contains no Witcher game content and has no affiliation with CD Projekt.
 
@@ -17,7 +17,7 @@ An unofficial launcher for NVIDIA's [DirectX 12](https://github.com/nvpro-sample
 
 **DirectX 12 (Requires Admin Approval for Windows Developer Mode)**
 
-The launcher checks Developer Mode when you select DX12 or resume it. If it is already on, no prompt is needed. Otherwise choose **Open Windows Settings**, turn on Developer Mode and approve any Windows prompt. The launcher detects the change and continues. Developer Mode applies system-wide and remains on after uninstall. On managed PCs where this setting is blocked, choose **Back to launcher** and use Vulkan.
+The launcher checks Developer Mode when you select DX12 or resume it. If it is already on, no prompt is needed. Otherwise Windows Settings opens directly. Turn on Developer Mode, approve any Windows prompt, then return to the launcher. It rechecks the setting on return. Developer Mode applies system-wide and remains on after uninstall. On managed PCs where this setting is blocked, return to the launcher and select Vulkan.
 
 Windows 10/11 x64 with .NET Framework 4.8, a compatible NVIDIA RTX GPU and 32 GB recommended RAM. Allow roughly 12 GB free during setup. NVIDIA estimates about 4 GB of assets plus 1.4 GB of cache. Check each upstream project for exact capabilities. Vulkan requires driver 616.92+ and specific extensions. DirectX 12 requires 621.01+, Developer Mode and Resizable BAR. The launcher changes no system settings.
 
@@ -27,7 +27,7 @@ Files live under %LOCALAPPDATA%\NicholasGirard\ForestRTX-v1. Each program has it
 
 Exit code 1 covers several startup failures. Check the diagnostics window and `%LOCALAPPDATA%\NicholasGirard\ForestRTX-v1\dx12\log_dx12_forest_ray_tracing.txt`. The launcher saves its latest failure report to `last-failure.txt` in the install folder. Reports stay local. Review paths and device information before sharing.
 
-- **0x887E0003** means Windows rejected the Direct3D 12 SDK configuration. If the bundled runtime matches SDK 722, check [Windows Developer Mode](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode) first. The launcher opens Settings only on request. Developer Mode is a system-wide choice. You can use Vulkan instead.
+- **0x887E0003** means Windows rejected the Direct3D 12 SDK configuration. If the bundled runtime matches SDK 722, check [Windows Developer Mode](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode) first. DX12 opens Settings automatically if Developer Mode is unavailable. Developer Mode is a system-wide choice. You can use Vulkan instead.
 - **Missing or mismatched runtime** means the files in `dx12\D3D12` need repair. Use the packaged files, never a DLL from a third-party download site.
 - **GPU upload heap unavailable** points to Resizable BAR. Check NVIDIA System Information before making firmware changes.
 
