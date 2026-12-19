@@ -108,5 +108,5 @@ jobs:
           sha256sum -c Forest.exe.sha256
           gh release create "$RELEASE_TAG" --latest Forest.exe Forest.exe.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$BUILD_REVISION" \
-            --title "Forest ray tracing | Windows x64" \
+            --title "Forest" \
             --notes "Download **Forest.exe** and keep it as your launcher. Approve the NVIDIA download and choose DirectX 12 or Vulkan while the progress bar advances. The demo opens automatically. Subsequent launches resume the last successful renderer. Hold Shift while opening Forest.exe for the picker. On exit, choose whether to uninstall or keep both demos. Requires Windows 10/11 x64, supported RTX hardware, Vulkan driver 616.92+ or DirectX 12 driver 621.01+ with Developer Mode and Resizable BAR. Allow 12 GB during setup. First launch can take several minutes. Unofficial unsigned installer by nicholas-girard. NVIDIA demo and third-party notices are included in the installed folder."

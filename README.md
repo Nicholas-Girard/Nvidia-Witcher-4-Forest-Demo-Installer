@@ -1,14 +1,20 @@
-# Nvidia-Forest-Demo-Installer
+# Nvidia Forest Demo Installer
+
+NVIDIA’s RTX forest tech demo uses real-time path tracing to render **60 million plants** swaying in the wind across 25 km² of terrain.
+
+I created this **free Windows installer** so you can explore the forest without compiling NVIDIA’s samples yourself. Download one file, choose Vulkan or DirectX 12, and the installer downloads the forest assets directly from NVIDIA.
+
+— [Nicholas Girard](https://github.com/Nicholas-Girard)
 
 **[Download Forest.exe](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases/latest/download/Forest.exe)** · [Build status](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/actions/workflows/launcher-release.yml) · [Releases and checksums](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases)
 
-**Vulkan is the recommended working candidate.** The v1.2.3 launcher preserves the tested [Vulkan revision](https://github.com/nvpro-samples/vk_forest_ray_tracing/tree/2c1831f8f028f0319bb611658e59bcf6bd31ee90) and binaries. DX12 also worked on an RTX 4090 with Windows Developer Mode enabled. Hold Shift at startup to change renderers.
+This is an independent project. NVIDIA provides the [DirectX 12](https://github.com/nvpro-samples/dx12_forest_ray_tracing) and [Vulkan](https://github.com/nvpro-samples/vk_forest_ray_tracing) demos and the forest assets.
 
-An unofficial launcher for NVIDIA's [DirectX 12](https://github.com/nvpro-samples/dx12_forest_ray_tracing) and [Vulkan](https://github.com/nvpro-samples/vk_forest_ray_tracing) forest research samples. This package contains no Witcher game content and has no affiliation with CD Projekt.
+**Vulkan is recommended.** DirectX 12 was also tested on an RTX 4090 with Windows Developer Mode enabled. Hold Shift at startup to switch renderers.
 
 ## Run the demo
 
-1. From [Releases](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases), download **Forest.exe** when available. Keep it as your launcher. The installer is unsigned.
+1. From [Releases](https://github.com/Nicholas-Girard/Nvidia-Witcher-4-Forest-Demo-Installer/releases), download **Forest.exe**. Keep it as your launcher. The installer is unsigned.
 2. On first run, approve the download from NVIDIA. Both samples use the same forest pack. The progress bar shows the download, followed by extraction.
 3. Click **DirectX 12** or **Vulkan** while the download runs. You can change your selection until launch. If you haven't chosen yet, the launcher waits. When both the scene and your selection are ready, the corresponding NVIDIA executable opens with the extracted `.nvforest` file. Allow several minutes for the first cache build.
 4. After a normal exit, choose **No** to keep both demos, or **Yes** to delete both programs, assets, cache and any files added inside the install directory. You can also use **Options → Uninstall demo**. The separate Forest.exe launcher stays available for reinstall.

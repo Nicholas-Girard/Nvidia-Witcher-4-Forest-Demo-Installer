@@ -1,5 +1,8 @@
 name: Pinned renderer launcher release
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/launcher-release.yml']
   workflow_dispatch:
     inputs:
       tag:
@@ -9,7 +12,17 @@ on:
 permissions:
   contents: read
 jobs:
+  title:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: gh release edit installer-v1.2.3 --repo "$GITHUB_REPOSITORY" --title Forest
+        env:
+          GH_TOKEN: ${{ github.token }}
   build:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-2022
     outputs:
       revision: ${{ steps.revision.outputs.sha }}
@@ -55,5 +68,5 @@ jobs:
           sha256sum -c Forest.exe.sha256
           gh release create "$RELEASE_TAG" --latest Forest.exe Forest.exe.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$BUILD_REVISION" \
-            --title "Forest ray tracing | DX12 Developer Mode setup" \
+            --title "Forest" \
             --notes "DX12 checks Windows Developer Mode before launch. Windows Settings opens directly if needed. Enable Developer Mode, approve any Windows prompt and return to the launcher to continue. Vulkan remains recommended and needs no Developer Mode. Hold Shift at startup to switch renderers. Existing installations can run this unsigned Forest.exe without downloading assets again."
