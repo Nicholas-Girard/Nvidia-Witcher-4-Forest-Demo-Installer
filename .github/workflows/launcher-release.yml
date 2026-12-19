@@ -49,7 +49,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c Forest.exe.sha256
-          gh release create installer-v1.2.2 --latest Forest.exe Forest.exe.sha256 \
+          gh release create installer-v1.2.3 --latest Forest.exe Forest.exe.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$BUILD_REVISION" \
             --title "Forest ray tracing | DX12 Developer Mode setup" \
-            --notes "DX12 checks Windows Developer Mode before launch. If needed, open Settings, enable it and approve any Windows prompt. The launcher continues when it detects the change. Vulkan remains recommended and needs no Developer Mode. Hold Shift at startup to switch renderers. Existing installations can run this unsigned Forest.exe without downloading assets again."
+            --notes "DX12 checks Windows Developer Mode before launch. Windows Settings opens directly if needed. Enable Developer Mode, approve any Windows prompt and return to the launcher to continue. Vulkan remains recommended and needs no Developer Mode. Hold Shift at startup to switch renderers. Existing installations can run this unsigned Forest.exe without downloading assets again."
