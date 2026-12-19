@@ -1,0 +1,55 @@
+name: Pinned renderer launcher release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/launcher-release.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - id: revision
+        shell: pwsh
+        run: '"sha=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT'
+      - name: Verify prior release and reuse the tested renderer binaries
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download installer-v1.2.0 --repo "$env:GITHUB_REPOSITORY" --pattern Forest.exe --output baseline.exe
+          if ($LASTEXITCODE) { throw 'Missing baseline' }
+          ./installer/repack.ps1 -Baseline baseline.exe
+          "$((Get-FileHash Forest.exe).Hash)  Forest.exe" | Set-Content -Encoding ascii Forest.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forest-windows
+          path: |
+            Forest.exe
+            Forest.exe.sha256
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: forest-windows
+      - name: Publish Windows x64 installer
+        env:
+          BUILD_REVISION: ${{ needs.build.outputs.revision }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c Forest.exe.sha256
+          gh release create installer-v1.2.1 --latest Forest.exe Forest.exe.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$BUILD_REVISION" \
+            --title "Forest ray tracing | Vulkan recommended · DX12 diagnostics" \
+            --notes "Vulkan is the recommended working candidate. Both renderers are byte-for-byte from v1.2.0. DX12 preview requires Windows Developer Mode, Resizable BAR and driver 621.01+. New local launch diagnostics include SDK errors and a copyable report. Existing installs can run the new unsigned Forest.exe directly. Hold Shift while opening it to switch renderer. No asset redownload needed."
