@@ -1,8 +1,5 @@
 name: Pinned renderer launcher release
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/launcher-release.yml']
   workflow_dispatch:
     inputs:
       tag:
@@ -12,17 +9,7 @@ on:
 permissions:
   contents: read
 jobs:
-  title:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - run: gh release edit installer-v1.2.3 --repo "$GITHUB_REPOSITORY" --title Forest
-        env:
-          GH_TOKEN: ${{ github.token }}
   build:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-2022
     outputs:
       revision: ${{ steps.revision.outputs.sha }}
